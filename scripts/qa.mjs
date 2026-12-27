@@ -44,28 +44,36 @@ for (const world of ['arena', 'autumn']) {
   const car = process.env.QA_DRIVE_CAR || (world === 'autumn' ? 'rally' : 'coupe');
   await page.goto(`${base}?q=${q}&pr=1&car=${car}&drive=1&demo=1&world=${world}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await until(page, () => window.__dk?.getState().mode === 'drive', null, 300000);
-  await until(page, () => window.__dk.getState().run === 'running', null, 240000);
-  console.log(JSON.stringify({ phase: `${world}-start`, ...(await state(page)) }));
-  await page.screenshot({ path: `${out}/${world}-start.png`, timeout: 120000 });
-  await until(page, () => { const s = window.__dk.getState(); return s.driftDeg > 14 && s.kmh > 35; }, null, +(process.env.QA_DRIFT_WAIT || 240000))
-    .catch(() => console.log(`[qa] ${world}: drift wait timed out, shooting anyway`));
-  await page.screenshot({ path: `${out}/${world}-chase.png`, timeout: 120000 });
-  console.log(JSON.stringify({ shot: `${world}-chase`, ...(await state(page)) }));
+  // the fps pill would show SwiftShader's < 1 fps; hide it for screenshots (QA_PERF=1 keeps it)
+  if (!process.env.QA_PERF) await page.addStyleTag({ content: '#h-perf{visibility:hidden}' });
+  // SwiftShader renders < 1 fps, so the sim is stepped at a fixed dt via __dk.advance
+  // and each shot waits for two real frames to present the new state.
+  const sim = sec => page.evaluate(t => window.__dk.advance(t), sec);
+  const shoot = async name => {
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.screenshot({ path: `${out}/${name}.png`, timeout: 120000 });
+    console.log(JSON.stringify({ shot: name, ...(await state(page)) }));
+  };
+  await sim(3.6);
+  if ((await state(page)).run !== 'running') throw new Error(`${world}: run did not start`);
+  await shoot(`${world}-start`);
+  let drifted = false;
+  for (let k = 0; k < 60 && !drifted; k++) { await sim(0.5); const s = await state(page); drifted = s.driftDeg > 14 && s.kmh > 35 && s.surface !== 'grass'; }
+  if (!drifted) console.log(`[qa] ${world}: no on-road drift within 30 s sim, shooting anyway`);
+  await shoot(`${world}-chase`);
   for (const [frac, tag] of (process.env.QA_SPOTS ? JSON.parse(process.env.QA_SPOTS)[world] ?? [] : [])) {
     await page.evaluate(f => window.__dk.teleport(f), frac);
-    await page.waitForTimeout(+(process.env.QA_SPOT_WAIT || 6000));
-    await page.screenshot({ path: `${out}/${world}-${tag}.png`, timeout: 120000 });
-    console.log(JSON.stringify({ shot: `${world}-${tag}`, ...(await state(page)) }));
+    await sim(+(process.env.QA_SPOT_SIM || 3));
+    await shoot(`${world}-${tag}`);
   }
   await page.evaluate(() => window.__dk.cam('cockpit'));
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${out}/${world}-cockpit.png`, timeout: 120000 });
-  console.log(JSON.stringify({ shot: `${world}-cockpit`, ...(await state(page)) }));
+  await sim(1.5);
+  await shoot(`${world}-cockpit`);
   if (want.has('results')) {
     await page.evaluate(() => { window.__dk.cam('chase'); window.__dk.time(0.5); });
+    await sim(1);
     await until(page, () => window.__dk.getState().results, null, 60000);
-    await page.waitForTimeout(800);
-    await page.screenshot({ path: `${out}/${world}-results.png`, timeout: 120000 });
+    await shoot(`${world}-results`);
   }
   await page.close();
 }

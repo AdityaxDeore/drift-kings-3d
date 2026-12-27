@@ -94,7 +94,7 @@ export interface GroundMaps {
 const GRASS: Record<TierName, { blades: number; flowers: number; grid: number; tile: number }> = {
   ULTRA: { blades: 1500, flowers: 120, grid: 11, tile: 12 },
   HIGH: { blades: 1100, flowers: 90, grid: 9, tile: 12 },
-  SMOOTH: { blades: 650, flowers: 50, grid: 7, tile: 12 },
+  SMOOTH: { blades: 420, flowers: 36, grid: 7, tile: 12 },
 };
 
 const grassVertexHead = /* glsl */`

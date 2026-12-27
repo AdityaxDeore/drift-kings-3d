@@ -1,6 +1,7 @@
 // Drift Kings v2 — entry. Boots the render core, garage and drive stages,
 // routes input, runs the frame loop, exposes window.__dk for headless QA.
 import './style.css';
+import type * as THREE from 'three';
 import { CARS } from './assets/catalog';
 import { loadCar, type CarModel, type Finish } from './assets/carModel';
 import type { CamMode } from './camera/driveCamera';
@@ -197,6 +198,7 @@ window.__dk = {
       calls: info.render.calls, tris: info.render.triangles, carTris: current?.tris, carCalls: current?.drawCalls,
       kmh: ph ? Math.round(ph.kmh) : 0, driftDeg: ph ? Math.round(Math.abs(ph.driftAngle) * 57.3) : 0,
       gear: ph?.gear, cam: drive.cam.mode, world: drive.biome,
+      surface: ph && drive.world ? drive.world.surfaceAt(ph.x, ph.z).name : null,
       run: drive.session?.state, time: drive.session ? Math.round(drive.session.time * 10) / 10 : 0,
       score: drive.session ? Math.round(drive.session.score) : 0, chain: drive.session ? Math.round(drive.session.chain) : 0,
       rivals: drive.rivals?.list.length ?? 0, smashed: drive.props?.smashed ?? 0,
@@ -212,6 +214,28 @@ window.__dk = {
   world: (id: BiomeId) => { biome = id; ui.setWorld(id); },
   pause: (p: boolean) => setPaused(p),
   time: (t: number) => { if (drive.session) drive.session.time = t; },
+  /** Triangle estimate per top-level drive-scene node (instancing-aware). */
+  breakdown: (top = 15) => {
+    const rows: { path: string; tris: number; shadow: boolean }[] = [];
+    drive.scene.traverseVisible(m => {
+      const mesh = m as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const g = mesh.geometry, n = g.index ? g.index.count : g.attributes.position?.count ?? 0;
+      const inst = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh).count : (g as THREE.InstancedBufferGeometry).instanceCount ?? 1;
+      let path = '', p: THREE.Object3D | null = mesh;
+      for (let k = 0; p && k < 3; k++, p = p.parent) path = `${p.name || p.type}/${path}`;
+      path += ` ${mesh.geometry.type}:${(mesh.material as THREE.Material).type}${(mesh as THREE.InstancedMesh).isInstancedMesh ? ':inst' : ''}`;
+      rows.push({ path, tris: Math.round((n / 3) * (Number.isFinite(inst) ? inst : 1)), shadow: mesh.castShadow });
+    });
+    rows.sort((a, b) => b.tris - a.tris);
+    return { total: rows.reduce((s, r) => s + r.tris, 0), top: rows.slice(0, top) };
+  },
+  /** Run the drive sim for `sec` seconds at a fixed step without rendering —
+   *  lets headless QA (SwiftShader, < 1 fps) reach the race and a drift. */
+  advance: (sec: number, dt = 1 / 30) => {
+    if (mode !== 'drive') return;
+    for (let i = Math.round(sec / dt); i > 0; i--) { input.update(dt); drive.step(dt); }
+  },
   teleport: (sFrac: number) => {
     const w = drive.world, ph = drive.physics; if (!w || !ph) return;
     const i = w.route.idx(w.route.length * sFrac); ph.reset(w.route.x[i], w.route.z[i], w.route.heading(i)); drive.cam.snap();
