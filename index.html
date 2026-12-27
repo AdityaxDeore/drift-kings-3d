@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Drift Kings 3D — Midnight Wet Drift Arena</title>
+<meta name="description" content="Extreme-graphics Three.js drift arena: high-poly Blender drift car, drift-chain scoring, neon gates, wet planar reflections, bloom, rain, adaptive 60fps." />
+  <script type="module" crossorigin src="./assets/index-B9G18mt0.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-ctIodyXC.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-top">
+    <div class="hud-box"><span class="hud-label">SCORE</span><span id="score">0</span></div>
+    <div class="hud-box chain"><span class="hud-label">CHAIN · <b id="mult">×1</b></span><span id="chain">0</span></div>
+    <div class="hud-box timer"><span class="hud-label">TIME</span><span id="timer">90</span></div>
+    <div class="hud-box right"><span class="hud-label">FPS · QUALITY</span><span id="fps">—</span></div>
+  </div>
+  <div id="gate-hint">NEXT GATE <span id="gate-arrow">▲</span></div>
+  <div id="toast"></div>
+  <div id="drift-meter"><div id="drift-angle">0°</div><div id="drift-label">DRIFT ANGLE</div></div>
+  <div id="speedo">
+    <div id="speed">0</div><div id="speed-unit">km/h</div>
+    <div id="nitro-wrap"><div id="nitro"></div></div>
+    <div id="nitro-label">NITRO · SHIFT</div>
+  </div>
+  <div id="hud-btns">
+    <button id="pause-btn" aria-label="Pause">❚❚</button>
+    <button id="cam-btn" aria-label="Camera">CAM</button>
+    <button id="quality-btn" aria-label="Quality">ULTRA</button>
+  </div>
+</div>
+
+<div id="countdown" class="hidden">3</div>
+
+<div id="touch" class="hidden">
+  <div class="touch-side">
+    <button id="t-left">◀</button><button id="t-right">▶</button>
+  </div>
+  <div class="touch-side">
+    <button id="t-hand">DRIFT</button><button id="t-brake">BRAKE</button>
+    <button id="t-nitro">NITRO</button><button id="t-gas">GAS</button>
+  </div>
+</div>
+
+<div id="menu">
+  <div class="menu-card">
+    <div class="menu-kicker">THREE.JS · WEBGL2 · BLENDER PIPELINE</div>
+    <h1>DRIFT<span>KINGS</span></h1>
+    <p class="menu-sub">Midnight wet arena. Hold the slide, chain the multiplier, thread the neon gates for +2s.<br/>Crash or spin and the unbanked chain is gone. 90 seconds on the clock.</p>
+    <div class="paint-row" id="paints"></div>
+    <div class="quality-row" id="qualities"></div>
+    <button id="start">START DRIFTING</button>
+    <div class="controls">
+      <span><b>W A S D / ←↑↓→</b> drive</span><span><b>SPACE</b> handbrake</span>
+      <span><b>SHIFT</b> nitro</span><span><b>C</b> camera</span><span><b>P</b> pause</span><span><b>1–4</b> quality</span>
+    </div>
+    <div id="best"></div>
+  </div>
+</div>
+
+<div id="gameover" class="hidden">
+  <div class="menu-card">
+    <div class="menu-kicker">TIME UP</div>
+    <h1 class="small">RUN<span>COMPLETE</span></h1>
+    <p class="menu-sub" id="final-stats"></p>
+    <div id="leaderboard"></div>
+    <button id="restart">DRIFT AGAIN</button>
+    <button id="tomenu" class="ghost">MENU</button>
+  </div>
+</div>
+
+<div id="paused" class="hidden">
+  <div class="menu-card small-card">
+    <h1 class="small">PAUSED</h1>
+    <button id="resume">RESUME</button>
+    <button id="quitmenu" class="ghost">QUIT TO MENU</button>
+  </div>
+</div>
+
+<div id="loading">LOADING ARENA…</div>
+</body>
+</html>
