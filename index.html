@@ -2,85 +2,84 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Drift Kings 3D — Midnight Wet Drift Arena</title>
-<meta name="description" content="Extreme-graphics Three.js drift arena: high-poly Blender drift car, drift-chain scoring, neon gates, wet planar reflections, bloom, rain, adaptive 60fps." />
-  <script type="module" crossorigin src="./assets/index-B9G18mt0.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ctIodyXC.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0c0e" />
+<title>Drift Kings — browser drift game</title>
+<meta name="description" content="Daylight drift game in the browser: six high-poly Blender cars, garage with paint and stats, bicycle-model drift physics, chase / hood / cockpit cameras." />
+  <script type="module" crossorigin src="./assets/index-rFbdlr66.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-gNfBQoX4.css">
 </head>
 <body>
-<canvas id="game"></canvas>
-<div id="vignette"></div>
+<canvas id="c" aria-label="Drift Kings 3D view"></canvas>
 
-<div id="hud" class="hidden">
-  <div id="hud-top">
-    <div class="hud-box"><span class="hud-label">SCORE</span><span id="score">0</span></div>
-    <div class="hud-box chain"><span class="hud-label">CHAIN · <b id="mult">×1</b></span><span id="chain">0</span></div>
-    <div class="hud-box timer"><span class="hud-label">TIME</span><span id="timer">90</span></div>
-    <div class="hud-box right"><span class="hud-label">FPS · QUALITY</span><span id="fps">—</span></div>
-  </div>
-  <div id="gate-hint">NEXT GATE <span id="gate-arrow">▲</span></div>
-  <div id="toast"></div>
-  <div id="drift-meter"><div id="drift-angle">0°</div><div id="drift-label">DRIFT ANGLE</div></div>
-  <div id="speedo">
-    <div id="speed">0</div><div id="speed-unit">km/h</div>
-    <div id="nitro-wrap"><div id="nitro"></div></div>
-    <div id="nitro-label">NITRO · SHIFT</div>
-  </div>
-  <div id="hud-btns">
-    <button id="pause-btn" aria-label="Pause">❚❚</button>
-    <button id="cam-btn" aria-label="Camera">CAM</button>
-    <button id="quality-btn" aria-label="Quality">ULTRA</button>
-  </div>
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-brand">Drift Kings</div>
+  <div class="boot-track"><div id="boot-bar"></div></div>
+  <div class="boot-note">Loading garage</div>
 </div>
 
-<div id="countdown" class="hidden">3</div>
+<main id="garage" hidden>
+  <header class="g-head">
+    <span class="brand">Drift Kings</span>
+    <span class="g-head-sep"></span>
+    <span class="g-head-label">Garage</span>
+    <span class="g-idx">01 / 06</span>
+  </header>
 
-<div id="touch" class="hidden">
-  <div class="touch-side">
-    <button id="t-left">◀</button><button id="t-right">▶</button>
-  </div>
-  <div class="touch-side">
-    <button id="t-hand">DRIFT</button><button id="t-brake">BRAKE</button>
-    <button id="t-nitro">NITRO</button><button id="t-gas">GAS</button>
-  </div>
-</div>
-
-<div id="menu">
-  <div class="menu-card">
-    <div class="menu-kicker">THREE.JS · WEBGL2 · BLENDER PIPELINE</div>
-    <h1>DRIFT<span>KINGS</span></h1>
-    <p class="menu-sub">Midnight wet arena. Hold the slide, chain the multiplier, thread the neon gates for +2s.<br/>Crash or spin and the unbanked chain is gone. 90 seconds on the clock.</p>
-    <div class="paint-row" id="paints"></div>
-    <div class="quality-row" id="qualities"></div>
-    <button id="start">START DRIFTING</button>
-    <div class="controls">
-      <span><b>W A S D / ←↑↓→</b> drive</span><span><b>SPACE</b> handbrake</span>
-      <span><b>SHIFT</b> nitro</span><span><b>C</b> camera</span><span><b>P</b> pause</span><span><b>1–4</b> quality</span>
+  <section class="g-card" aria-live="polite">
+    <p class="g-cls"></p>
+    <h1 class="g-name"></h1>
+    <p class="g-meta"></p>
+    <div class="g-stats"></div>
+    <div class="g-paint">
+      <div class="g-row-l">Paint</div>
+      <div class="g-swatches"></div>
+      <div class="g-finish" role="group" aria-label="Finish">
+        <button data-finish="gloss">Gloss</button><button data-finish="metallic">Metallic</button><button data-finish="matte">Matte</button>
+      </div>
     </div>
-    <div id="best"></div>
-  </div>
-</div>
+  </section>
 
-<div id="gameover" class="hidden">
-  <div class="menu-card">
-    <div class="menu-kicker">TIME UP</div>
-    <h1 class="small">RUN<span>COMPLETE</span></h1>
-    <p class="menu-sub" id="final-stats"></p>
-    <div id="leaderboard"></div>
-    <button id="restart">DRIFT AGAIN</button>
-    <button id="tomenu" class="ghost">MENU</button>
-  </div>
-</div>
+  <nav class="g-strip" aria-label="Cars">
+    <button class="g-arrow" data-prev aria-label="Previous car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="g-strip-cars" role="tablist"></div>
+    <button class="g-arrow" data-next aria-label="Next car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </nav>
 
-<div id="paused" class="hidden">
-  <div class="menu-card small-card">
-    <h1 class="small">PAUSED</h1>
-    <button id="resume">RESUME</button>
-    <button id="quitmenu" class="ghost">QUIT TO MENU</button>
+  <div class="g-actions">
+    <div class="g-quality" role="group" aria-label="Graphics quality">
+      <button data-q="ULTRA">Ultra</button><button data-q="HIGH">High</button><button data-q="SMOOTH">Smooth</button>
+    </div>
+    <button class="g-drive">Drive <kbd>Enter</kbd></button>
   </div>
-</div>
+  <div class="g-loading" hidden><span>Loading car</span><i></i></div>
+  <p class="g-hint">Drag to orbit · ← → to browse</p>
+</main>
 
-<div id="loading">LOADING ARENA…</div>
+<section id="hud" hidden>
+  <div class="h-top">
+    <button id="h-garage" class="h-btn" aria-label="Back to garage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span id="h-perf" class="h-perf"></span>
+    <button id="h-cam" class="h-btn" aria-label="Switch camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
+  </div>
+  <div id="h-toast" class="h-toast" role="status"></div>
+  <div id="h-drift" class="h-drift"><span id="h-drift-v">0°</span><small>Drift</small></div>
+  <div class="h-speedo">
+    <div class="h-spd-row"><b id="h-spd">0</b><span class="h-unit">km/h</span><i id="h-gear">N</i></div>
+    <div class="h-bar"><div id="h-rpm"></div></div>
+    <div class="h-bar h-nos-bar"><div id="h-nos"></div></div>
+  </div>
+  <div id="h-keys" class="h-keys"><b>W/S</b> throttle · brake <b>A/D</b> steer <b>Space</b> handbrake <b>Shift</b> nitro <b>C</b> camera <b>R</b> reset <b>Esc</b> garage</div>
+  <div id="touch" hidden>
+    <div class="t-steer" data-steer><div class="t-knob" data-knob></div><span>Steer</span></div>
+    <div class="t-pedals">
+      <button data-pedal="nitro" class="t-nitro">N2O</button>
+      <button data-pedal="hand" class="t-hand">E-brake</button>
+      <button data-pedal="brake" class="t-brake">Brake</button>
+      <button data-pedal="gas" class="t-gas">Gas</button>
+    </div>
+  </div>
+</section>
+
 </body>
 </html>
