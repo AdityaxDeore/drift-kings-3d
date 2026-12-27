@@ -1,42 +1,74 @@
-// Headless QA: loads the built game, screenshots menu + drift gameplay +
-// mobile menu, reports FPS/tris/score/console errors.
-// Usage: serve dist on :8948 first (npx vite preview --port 8948), then
-// `node scripts/qa.mjs`. SwiftShader load is slow, so waits key off the
-// game's own state (window.__dk) rather than fixed sleeps.
+// Headless QA for Drift Kings v2: garage shot per car, drive shots in
+// chase / hood / cockpit with the scripted drift (?demo=1), mobile garage.
+// Collects console errors + renderer stats. Exit 1 on any console error.
+// Usage: npx vite preview --port 8948 &  then  node scripts/qa.mjs [garage|drive|mobile ...]
 import { chromium } from 'playwright-core';
-const exe = process.env.CHROME_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell`;
-const base = process.env.QA_URL || 'http://127.0.0.1:8948/';
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--use-angle=swiftshader', '--disable-gpu-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 1024, height: 576 } });
-const errors = [];
-page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); console.log('[console]', m.type(), m.text()); });
-page.on('pageerror', e => errors.push(String(e)));
-const waitState = (p, want, timeout = 120000) => p.waitForFunction(
-  w => window.__dk?.getState().state === w, want, { timeout, polling: 500 });
+import { mkdirSync } from 'node:fs';
 
-if (!process.env.RACE_ONLY) {
-  await page.goto(base + '?pr=0.65', { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await waitState(page, 'menu');
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: 'docs/shot-menu.png', timeout: 90000 });
+const exe = process.env.CHROME_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell`;
+const base = process.env.QA_URL || 'http://localhost:8948/';
+const out = process.env.QA_OUT || 'docs/shots';
+const want = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['garage', 'drive', 'mobile']);
+const cars = (process.env.QA_CARS || 'coupe,sedan,muscle,gt3,rally,suv').split(',');
+const q = process.env.QA_Q || 'ultra';
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errors = [];
+const watch = (page, tag) => {
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { const t = `[${tag}] ${m.type()}: ${m.text()}`; console.log(t); if (m.type() === 'error') errors.push(t); } });
+  page.on('pageerror', e => { const t = `[${tag}] pageerror: ${e}`; console.log(t); errors.push(t); });
+};
+const state = p => p.evaluate(() => window.__dk?.getState());
+const until = (p, fn, arg, timeout = 180000) => p.waitForFunction(fn, arg, { timeout, polling: 500 });
+
+if (want.has('garage')) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  watch(page, 'garage');
+  await page.goto(`${base}?q=${q}&pr=1&car=${cars[0]}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  for (const id of cars) {
+    await page.evaluate(i => window.__dk.select(i), ['coupe', 'sedan', 'muscle', 'gt3', 'rally', 'suv'].indexOf(id));
+    await until(page, id => { const s = window.__dk?.getState(); return s && s.mode === 'garage' && s.car === id && s.loaded; }, id);
+    await page.waitForTimeout(+(process.env.QA_SETTLE || 2500));
+    await page.screenshot({ path: `${out}/garage-${id}.png`, timeout: 120000 });
+    console.log(JSON.stringify({ shot: `garage-${id}`, ...(await state(page)) }));
+  }
+  await page.close();
 }
-if (process.env.MENU_ONLY) { await browser.close(); process.exit(errors.length ? 1 : 0); }
-await page.goto(base + '?shot=1&pr=0.5&q=1', { waitUntil: 'domcontentloaded', timeout: 120000 });
-await waitState(page, 'race');
-// scripted drift pattern: wait until the car is genuinely sliding
-await page.waitForFunction(
-  () => { const s = window.__dk?.getState(); return s && (s.driftDeg > 16 || s.chain > 300 || s.timer < 78); },
-  null, { timeout: 90000, polling: 400 }).catch(() => console.log('[qa] drift wait timed out, shooting anyway'));
-await page.screenshot({ path: 'docs/shot-drift.png', timeout: 90000 });
-const info = await page.evaluate(() => window.__dk?.getState());
-console.log(JSON.stringify({ info, errors }, null, 2));
-// mobile viewport menu check
-await page.close(); // stop the race page hogging SwiftShader CPU
-const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-mobile.on('pageerror', e => errors.push('mobile: ' + String(e)));
-await mobile.goto(base + '?pr=0.5&q=2', { waitUntil: 'domcontentloaded', timeout: 120000 });
-await waitState(mobile, 'menu');
-await mobile.waitForTimeout(2000);
-await mobile.screenshot({ path: 'docs/shot-mobile.png', timeout: 90000 });
+
+if (want.has('drive')) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  watch(page, 'drive');
+  const car = process.env.QA_DRIVE_CAR || 'coupe';
+  await page.goto(`${base}?q=${q}&pr=1&car=${car}&drive=1&demo=1`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await until(page, () => window.__dk?.getState().mode === 'drive');
+  await until(page, () => { const s = window.__dk.getState(); return s.driftDeg > 18 && s.kmh > 30; }, null, 240000)
+    .catch(() => console.log('[qa] drift wait timed out, shooting anyway'));
+  await page.screenshot({ path: `${out}/drive-chase.png`, timeout: 120000 });
+  console.log(JSON.stringify({ shot: 'drive-chase', ...(await state(page)) }));
+  for (const cam of ['hood', 'cockpit']) {
+    await page.evaluate(c => window.__dk.cam(c), cam);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${out}/drive-${cam}.png`, timeout: 120000 });
+    console.log(JSON.stringify({ shot: `drive-${cam}`, ...(await state(page)) }));
+  }
+  await page.close();
+}
+
+if (want.has('mobile')) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  watch(page, 'mobile');
+  await page.goto(`${base}?q=smooth&pr=1&car=suv`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await until(page, () => { const s = window.__dk?.getState(); return s && s.mode === 'garage' && s.loaded; });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${out}/mobile-garage.png`, timeout: 120000 });
+  await page.evaluate(() => window.__dk.drive());
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${out}/mobile-drive.png`, timeout: 120000 });
+  console.log(JSON.stringify({ shot: 'mobile', ...(await state(page)) }));
+  await page.close();
+}
+
 await browser.close();
+console.log(JSON.stringify({ errors: errors.length, list: errors.slice(0, 10) }));
 process.exit(errors.length ? 1 : 0);
