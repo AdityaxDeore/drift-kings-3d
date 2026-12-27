@@ -23,9 +23,11 @@ export class Daylight {
     mat.fragmentShader = 'uniform float skyIntensity;\n' + mat.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * skyIntensity, 1.0 );');
     mat.needsUpdate = true;
     const u = this.sky.material.uniforms;
-    u.rayleigh.value = 1.4;
-    u.mieCoefficient.value = 0.004;
-    u.mieDirectionalG.value = 0.82;
+    // moderate Rayleigh + tight, weak Mie: deep blue zenith and a small sun
+    // halo instead of the milky white haze that flooded the chase view
+    u.rayleigh.value = 1.15;
+    u.mieCoefficient.value = 0.0018 * (setup.turbidity ?? 3) / 2;
+    u.mieDirectionalG.value = 0.86;
     u.cloudCoverage.value = 0.32;
     u.cloudDensity.value = 0.45;
     u.cloudElevation.value = 0.55;
@@ -37,7 +39,7 @@ export class Daylight {
     this.sun.shadow.bias = -0.00025;
     this.sun.shadow.normalBias = 0.025;
     scene.add(this.sun, this.sun.target);
-    this.hemi = new THREE.HemisphereLight(0xbcd6ff, 0x5a5247, 0.35);
+    this.hemi = new THREE.HemisphereLight(setup.hemiSky ?? 0xa9c4e8, setup.hemiGround ?? 0x6b5a44, setup.hemiIntensity ?? 0.3);
     scene.add(this.hemi);
   }
 
@@ -50,14 +52,14 @@ export class Daylight {
     envScene.add(this.sky);
     // ground bounce so reflections show warm ground below the horizon
     const ground = new THREE.Mesh(new THREE.CircleGeometry(300, 32).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x45413b }));
+      new THREE.MeshBasicMaterial({ color: this.setup.hemiGround ?? 0x45413b }));
     ground.position.y = -3; envScene.add(ground);
     this.envRT?.dispose();
     this.envRT = pmrem.fromScene(envScene, 0.02, 0.5, 5000, { size });
     envScene.remove(this.sky);
     this.scene.add(this.sky);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.95;
+    this.scene.environmentIntensity = this.setup.envIntensity ?? 0.75;
     u.showSunDisc.value = 1;
     ground.geometry.dispose(); (ground.material as THREE.Material).dispose();
   }

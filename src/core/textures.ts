@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 type Draw = (x: CanvasRenderingContext2D, s: number) => void;
 
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 }
 
@@ -21,7 +21,7 @@ export function canvasTexture(size: number, draw: Draw, opts: { srgb?: boolean; 
 }
 
 /** Height canvas -> tangent-space normal map. */
-function normalFromHeight(src: HTMLCanvasElement, strength: number) {
+export function normalFromHeight(src: HTMLCanvasElement, strength: number) {
   const s = src.width, g = src.getContext('2d')!.getImageData(0, 0, s, s).data;
   const out = document.createElement('canvas'); out.width = out.height = s;
   const ctx = out.getContext('2d')!, img = ctx.createImageData(s, s), d = img.data;

@@ -2,7 +2,7 @@
 // (left-half horizontal steer pad + right-side pedals) and gamepad.
 import type { VehicleInput } from '../vehicle/physics';
 
-type Action = 'camera' | 'reset' | 'garage' | 'quality' | 'pause';
+type Action = 'camera' | 'reset' | 'garage' | 'quality' | 'pause' | 'mute';
 
 export class Input {
   readonly state: VehicleInput = { throttle: 0, brake: 0, handbrake: 0, steer: 0, nitro: false };
@@ -23,9 +23,10 @@ export class Input {
       if (this.isDriveKey(e.code)) e.preventDefault();
       if (e.code === 'KeyC') this.fire('camera');
       if (e.code === 'KeyR') this.fire('reset');
-      if (e.code === 'Escape' || e.code === 'KeyG') this.fire('garage');
+      if (e.code === 'KeyG') this.fire('garage');
       if (e.code === 'KeyQ') this.fire('quality');
-      if (e.code === 'KeyP') this.fire('pause');
+      if (e.code === 'KeyM') this.fire('mute');
+      if (e.code === 'KeyP' || e.code === 'Escape') this.fire('pause');
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());

@@ -3,12 +3,14 @@
 import { CARS, type CarSpec } from '../assets/catalog';
 import type { Finish } from '../assets/carModel';
 import type { TierName } from '../core/quality';
+import type { BiomeId } from '../world/world';
 
 export interface GarageIntents {
   select(index: number): void;
   paint(hex: string, finish: Finish): void;
   drive(): void;
   quality(t: TierName): void;
+  world(id: BiomeId): void;
 }
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
@@ -49,6 +51,10 @@ export class GarageUI {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-q]');
       if (b) this.intents.quality(b.dataset.q as TierName);
     });
+    $('.g-world', this.root).addEventListener('click', e => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-world]');
+      if (b) this.intents.world(b.dataset.world as BiomeId);
+    });
     addEventListener('keydown', e => {
       if (this.root.hidden) return;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.intents.select((this.index + 1) % CARS.length);
@@ -61,6 +67,10 @@ export class GarageUI {
 
   setQuality(t: TierName) {
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-q]')) b.setAttribute('aria-pressed', String(b.dataset.q === t));
+  }
+
+  setWorld(id: BiomeId) {
+    for (const b of this.root.querySelectorAll<HTMLElement>('[data-world]')) b.setAttribute('aria-pressed', String(b.dataset.world === id));
   }
 
   setLoading(on: boolean, frac = 0) {
