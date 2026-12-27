@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0b0c0e" />
 <title>Drift Kings — browser drift game</title>
 <meta name="description" content="Daylight drift game in the browser: six high-poly Blender cars, garage with paint and stats, bicycle-model drift physics, chase / hood / cockpit cameras." />
-  <script type="module" crossorigin src="./assets/index-rFbdlr66.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-gNfBQoX4.css">
+  <script type="module" crossorigin src="./assets/index-BGZllgXL.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B2Xrnmjz.css">
 </head>
 <body>
 <canvas id="c" aria-label="Drift Kings 3D view"></canvas>
@@ -47,6 +47,9 @@
   </nav>
 
   <div class="g-actions">
+    <div class="g-world" role="group" aria-label="World">
+      <button data-world="arena">Drift arena</button><button data-world="autumn">Amber valley</button>
+    </div>
     <div class="g-quality" role="group" aria-label="Graphics quality">
       <button data-q="ULTRA">Ultra</button><button data-q="HIGH">High</button><button data-q="SMOOTH">Smooth</button>
     </div>
@@ -58,18 +61,29 @@
 
 <section id="hud" hidden>
   <div class="h-top">
-    <button id="h-garage" class="h-btn" aria-label="Back to garage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="h-pause" class="h-btn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+    <div class="h-run">
+      <b id="h-time" class="h-time">1:30</b>
+      <span class="h-score"><span id="h-score">0</span> pts</span>
+    </div>
     <span id="h-perf" class="h-perf"></span>
     <button id="h-cam" class="h-btn" aria-label="Switch camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
   </div>
+  <div id="h-gate" class="h-gate" aria-hidden="true"><svg id="h-gate-arrow" viewBox="0 0 24 24"><path d="M12 3l7 10h-4.5v8h-5v-8H5z"/></svg><span id="h-gate-d">0 m</span></div>
   <div id="h-toast" class="h-toast" role="status"></div>
-  <div id="h-drift" class="h-drift"><span id="h-drift-v">0°</span><small>Drift</small></div>
+  <div id="h-combo" class="h-combo" aria-live="off">
+    <div class="h-combo-row"><b id="h-chain">0</b><i id="h-mult">×1</i></div>
+    <div class="h-combo-bar"><div id="h-bank"></div></div>
+    <small id="h-combo-tag">Drift</small>
+  </div>
+  <div id="h-pop" class="h-pop" role="status"></div>
+  <div id="h-count" class="h-count" aria-live="assertive"></div>
   <div class="h-speedo">
     <div class="h-spd-row"><b id="h-spd">0</b><span class="h-unit">km/h</span><i id="h-gear">N</i></div>
     <div class="h-bar"><div id="h-rpm"></div></div>
     <div class="h-bar h-nos-bar"><div id="h-nos"></div></div>
   </div>
-  <div id="h-keys" class="h-keys"><b>W/S</b> throttle · brake <b>A/D</b> steer <b>Space</b> handbrake <b>Shift</b> nitro <b>C</b> camera <b>R</b> reset <b>Esc</b> garage</div>
+  <div id="h-keys" class="h-keys"><b>W/S</b> throttle · brake <b>A/D</b> steer <b>Space</b> handbrake <b>Shift</b> nitro <b>C</b> camera <b>R</b> reset <b>P</b> pause</div>
   <div id="touch" hidden>
     <div class="t-steer" data-steer><div class="t-knob" data-knob></div><span>Steer</span></div>
     <div class="t-pedals">
@@ -80,6 +94,39 @@
     </div>
   </div>
 </section>
+
+<div id="pause" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="pause-t">
+  <div class="ov-card">
+    <p class="ov-kicker">Paused</p>
+    <h2 id="pause-t" class="ov-title">Drift arena</h2>
+    <div class="ov-list">
+      <button data-act="resume" class="ov-primary">Resume <kbd>P</kbd></button>
+      <button data-act="restart">Restart run</button>
+      <button data-act="camera">Camera <span data-v="cam"></span></button>
+      <button data-act="quality">Quality <span data-v="q"></span></button>
+      <button data-act="sound">Sound <span data-v="snd"></span></button>
+      <button data-act="garage">Back to garage</button>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="res-t">
+  <div class="ov-card ov-wide">
+    <p class="ov-kicker" id="res-world">Drift arena</p>
+    <h2 id="res-t" class="ov-title">Time</h2>
+    <div class="res-score"><b id="res-score">0</b><span id="res-rank"></span></div>
+    <dl class="res-stats" id="res-stats"></dl>
+    <p class="res-l">Best runs on this device</p>
+    <ol class="res-board" id="res-board"></ol>
+    <div class="ov-row"><button data-act="retry" class="ov-primary">Run again <kbd>Enter</kbd></button><button data-act="garage">Garage</button></div>
+  </div>
+</div>
+
+<div id="building" class="ov ov-plain" hidden role="status" aria-live="polite">
+  <div class="boot-brand" id="building-t">Amber valley</div>
+  <div class="boot-track"><div class="building-bar"></div></div>
+  <div class="boot-note">Building world</div>
+</div>
 
 </body>
 </html>
